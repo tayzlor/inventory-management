@@ -8,7 +8,8 @@ export default {
     demandForecast: '需要予測',
     restocking: '補充',
     companyName: '触媒コンポーネンツ',
-    subtitle: '在庫管理システム'
+    subtitle: '在庫管理システム',
+    themeToggle: 'テーマを切り替える'
   },
 
   // Dashboard
