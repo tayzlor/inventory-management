@@ -1,18 +1,8 @@
-from datetime import datetime, timedelta
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
-import mock_data
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
-
-# Lead time in business days per warehouse, used to compute expected_delivery for submitted orders.
-WAREHOUSE_LEAD_TIMES = {
-    'San Francisco': 7,
-    'London': 10,
-    'Tokyo': 14,
-}
-DEFAULT_LEAD_TIME_DAYS = 14
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -130,12 +120,6 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
-class CreateOrderRequest(BaseModel):
-    customer: str
-    items: List[dict]
-    warehouse: str
-    category: Optional[str] = None
-
 # API endpoints
 @app.get("/")
 def root():
@@ -176,47 +160,6 @@ def get_order(order_id: str):
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
-
-@app.post("/api/orders", response_model=Order, status_code=201)
-def create_order(payload: CreateOrderRequest):
-    """Create a new restocking order, persisted to orders.json."""
-    if not payload.items:
-        raise HTTPException(status_code=400, detail="Order must include at least one item")
-
-    # Numeric IDs in the seed data are strings of integers; pick max + 1 so new ids slot in cleanly.
-    next_id = max((int(o["id"]) for o in orders if str(o.get("id", "")).isdigit()), default=0) + 1
-
-    # Restocking orders use a distinct prefix so they're easy to spot in orders.json.
-    rst_count = sum(1 for o in orders if str(o.get("order_number", "")).startswith("ORD-2025-RST-")) + 1
-    order_number = f"ORD-2025-RST-{rst_count:04d}"
-
-    lead_days = WAREHOUSE_LEAD_TIMES.get(payload.warehouse, DEFAULT_LEAD_TIME_DAYS)
-    now = datetime.now()
-    order_date = now.strftime('%Y-%m-%dT%H:%M:%S')
-    expected_delivery = (now + timedelta(days=lead_days)).strftime('%Y-%m-%dT%H:%M:%S')
-
-    total_value = round(
-        sum(item.get("quantity", 0) * item.get("unit_price", 0) for item in payload.items),
-        2,
-    )
-
-    new_order = {
-        "id": str(next_id),
-        "order_number": order_number,
-        "customer": payload.customer,
-        "items": payload.items,
-        "status": "Submitted",
-        "order_date": order_date,
-        "expected_delivery": expected_delivery,
-        "total_value": total_value,
-        "actual_delivery": None,
-        "warehouse": payload.warehouse,
-        "category": payload.category,
-    }
-
-    orders.append(new_order)
-    mock_data.save_orders()
-    return new_order
 
 @app.get("/api/demand", response_model=List[DemandForecast])
 def get_demand_forecasts():

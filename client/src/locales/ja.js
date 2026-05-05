@@ -6,7 +6,6 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
-    restocking: '補充',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム',
     themeToggle: 'テーマを切り替える'

@@ -27,58 +27,9 @@
         </div>
       </div>
 
-      <!-- Submitted Orders section -->
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">
-            Submitted Orders
-            <span class="count-badge">{{ submittedOrders.length }}</span>
-          </h3>
-        </div>
-
-        <div v-if="submittedOrders.length === 0" class="empty-state">
-          <p class="empty-text">No submitted orders yet.</p>
-          <p class="empty-sub">
-            Use <router-link to="/restocking" class="empty-link">Restocking</router-link> to create one.
-          </p>
-        </div>
-
-        <div v-else class="submitted-list">
-          <div
-            v-for="order in submittedOrders"
-            :key="order.id"
-            class="submitted-row"
-          >
-            <div class="submitted-col submitted-order-num">
-              <span class="mono">{{ order.order_number }}</span>
-            </div>
-            <div class="submitted-col">
-              <span class="submitted-label">Customer</span>
-              <span class="submitted-value">{{ translateCustomerName(order.customer) }}</span>
-            </div>
-            <div class="submitted-col submitted-items">
-              <span class="submitted-label">Items</span>
-              <span class="submitted-value submitted-items-text">{{ formatItemsSummary(order.items) }}</span>
-            </div>
-            <div class="submitted-col">
-              <span class="pill pill-warehouse">{{ order.warehouse }}</span>
-            </div>
-            <div class="submitted-col text-right">
-              <span class="submitted-label">Value</span>
-              <span class="submitted-value submitted-value--bold">{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</span>
-            </div>
-            <div class="submitted-col text-right">
-              <span class="submitted-label">Expected Delivery</span>
-              <span class="submitted-value">{{ formatDelivery(order.expected_delivery) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- All Orders table (excludes Submitted) -->
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">{{ t('orders.allOrders') }} ({{ nonSubmittedOrders.length }})</h3>
+          <h3 class="card-title">{{ t('orders.allOrders') }} ({{ orders.length }})</h3>
         </div>
         <div class="table-container">
           <table class="orders-table">
@@ -94,7 +45,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in nonSubmittedOrders" :key="order.id">
+              <tr v-for="order in orders" :key="order.id">
                 <td class="col-order-number"><strong>{{ order.order_number }}</strong></td>
                 <td class="col-customer">{{ translateCustomerName(order.customer) }}</td>
                 <td class="col-items">
@@ -178,12 +129,6 @@ export default {
       loadOrders()
     })
 
-    // Submitted orders derived from the full orders list
-    const submittedOrders = computed(() => orders.value.filter(o => o.status === 'Submitted'))
-
-    // Non-submitted orders for the main table
-    const nonSubmittedOrders = computed(() => orders.value.filter(o => o.status !== 'Submitted'))
-
     const getOrdersByStatus = (status) => {
       return orders.value.filter(order => order.status === status)
     }
@@ -193,8 +138,7 @@ export default {
         'Delivered': 'success',
         'Shipped': 'info',
         'Processing': 'warning',
-        'Backordered': 'danger',
-        'Submitted': 'info'
+        'Backordered': 'danger'
       }
       return statusMap[status] || 'info'
     }
@@ -209,36 +153,6 @@ export default {
       })
     }
 
-    // Format delivery date with lead-time days remaining
-    const formatDelivery = (dateString) => {
-      const deliveryDate = new Date(dateString)
-      if (isNaN(deliveryDate.getTime())) return dateString
-
-      const formatted = deliveryDate.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      })
-
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const msPerDay = 1000 * 60 * 60 * 24
-      const daysRemaining = Math.round((deliveryDate - today) / msPerDay)
-
-      if (daysRemaining > 0) {
-        return `${formatted} (${daysRemaining} days)`
-      }
-      return formatted
-    }
-
-    // Compact items summary: "SKU-001 x5, SKU-002 x2, ..."
-    const formatItemsSummary = (items) => {
-      if (!items || items.length === 0) return '—'
-      const parts = items.slice(0, 3).map(i => `${i.sku || i.name} x${i.quantity}`)
-      if (items.length > 3) parts.push(`+${items.length - 3} more`)
-      return parts.join(', ')
-    }
-
     onMounted(loadOrders)
 
     return {
@@ -246,13 +160,9 @@ export default {
       loading,
       error,
       orders,
-      submittedOrders,
-      nonSubmittedOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
-      formatDelivery,
-      formatItemsSummary,
       currencySymbol,
       translateProductName,
       translateCustomerName
@@ -365,131 +275,5 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
-}
-
-/* ---- Submitted Orders ---- */
-.empty-state {
-  padding: 2.5rem;
-  text-align: center;
-}
-
-.empty-text {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #64748b;
-  margin-bottom: 0.375rem;
-}
-
-.empty-sub {
-  font-size: 0.875rem;
-  color: #94a3b8;
-}
-
-.empty-link {
-  color: #3b82f6;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.empty-link:hover {
-  text-decoration: underline;
-}
-
-.count-badge {
-  display: inline-block;
-  background: #f1f5f9;
-  color: #475569;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 2px 10px;
-  margin-left: 0.5rem;
-  vertical-align: middle;
-}
-
-.submitted-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.submitted-row {
-  display: grid;
-  grid-template-columns: 140px 1fr 2fr 140px 120px 160px;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem 0.25rem;
-  border-bottom: 1px solid #f1f5f9;
-  transition: background-color 0.15s ease;
-}
-
-.submitted-row:last-child {
-  border-bottom: none;
-}
-
-.submitted-row:hover {
-  background: #f8fafc;
-}
-
-.submitted-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.submitted-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #94a3b8;
-}
-
-.submitted-value {
-  font-size: 0.875rem;
-  color: #334155;
-}
-
-.submitted-value--bold {
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.submitted-items-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.submitted-order-num {
-  justify-content: center;
-}
-
-.mono {
-  font-family: 'Monaco', 'Courier New', monospace;
-  font-size: 0.813rem;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.pill {
-  display: inline-block;
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.pill-warehouse {
-  background: #f1f5f9;
-  color: #475569;
-}
-
-.text-right {
-  text-align: right;
-  align-items: flex-end;
 }
 </style>
